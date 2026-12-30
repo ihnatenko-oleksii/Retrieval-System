@@ -154,8 +154,11 @@ class ColBERTMaxSimRerankerModel:
             from transformers import AutoModel, AutoTokenizer
 
             self._torch = torch
+            device = "cuda" if torch.cuda.is_available() else (
+                "mps" if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available() else "cpu"
+            )
             self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-            self.model = AutoModel.from_pretrained(model_name).eval()
+            self.model = AutoModel.from_pretrained(model_name).to(device).eval()
             self.model_name = model_name
             self.max_length = max_length
             self.device = next(self.model.parameters()).device

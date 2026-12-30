@@ -227,8 +227,16 @@ class InMemoryBEIRIndex:
 
         if embedding_function is not None:
             vectors: list[list[float]] = []
-            for start in range(0, len(self.doc_texts), batch_size):
+            total = len(self.doc_texts)
+            device = getattr(embedding_function, "device", "unknown")
+            print(f"[BEIR] Encoding {total} documents on device={device} (batch_size={batch_size})...", flush=True)
+            t0 = time.perf_counter()
+            for start in range(0, total, batch_size):
                 vectors.extend(embedding_function(self.doc_texts[start : start + batch_size]))
+                done = min(start + batch_size, total)
+                if done == total or done % (batch_size * 20) == 0:
+                    elapsed = time.perf_counter() - t0
+                    print(f"[BEIR] Encoded {done}/{total} docs ({elapsed:.1f}s)", flush=True)
             mat = np.asarray(vectors, dtype=np.float32)
             norms = np.linalg.norm(mat, axis=1, keepdims=True)
             norms = np.where(norms == 0, 1.0, norms)

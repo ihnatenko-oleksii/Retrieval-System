@@ -29,6 +29,19 @@ def _is_embeddinggemma_model(model_name: str | None) -> bool:
     return "embeddinggemma" in name
 
 
+def _detect_device() -> str:
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            return "cuda"
+        if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+            return "mps"
+    except Exception:
+        pass
+    return "cpu"
+
+
 class PrefixedSentenceTransformerEmbeddingFunction:
     """
     Chroma-compatible embedding function that transparently applies
@@ -44,10 +57,15 @@ class PrefixedSentenceTransformerEmbeddingFunction:
         model_name: str,
         query_instruction: str | None = None,
         truncate_dim: int | None = None,
+        device: str | None = None,
     ):
         self.model_name = model_name
         self.truncate_dim = truncate_dim
-        self._inner = SentenceTransformerEmbeddingFunction(model_name=model_name)
+        self.device = device or _detect_device()
+        try:
+            self._inner = SentenceTransformerEmbeddingFunction(model_name=model_name, device=self.device)
+        except TypeError:
+            self._inner = SentenceTransformerEmbeddingFunction(model_name=model_name)
         self._needs_e5_prefix = _is_e5_model(model_name)
         self._needs_qwen3_instruction = _is_qwen3_model(model_name)
         self._needs_embeddinggemma_prompt = _is_embeddinggemma_model(model_name)
