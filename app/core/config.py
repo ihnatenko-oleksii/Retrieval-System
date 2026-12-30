@@ -37,14 +37,18 @@ class Settings(BaseSettings):
     citation_verification_on: bool = True
     strip_unsupported_claims: bool = False
 
-    # Chunking
+    # Chunking & Contextual Retrieval (Phase 3)
     chunk_size: int = 1000
     chunk_overlap: int = 200
+    # Supported modes: "none" (validated baseline), "structural" (zero-cost breadcrumb), "llm" (Anthropic-style cached)
+    contextual_retrieval_mode: str = "none"
 
     # Retrieval
     retrieval_top_k: int = 3
 
     # Optional reranking experiment (disabled by default).
+    # Supported backends: "auto", "cross_encoder", "qwen3", "flashrank", "colbert"
+    reranker_backend: str = "auto"
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     rerank_top_n: int = 3
     rerank_candidate_pool: int = 20

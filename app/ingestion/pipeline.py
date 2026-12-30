@@ -12,9 +12,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from app.chunking.contextual import ContextualEnricher
 from app.chunking.splitter import get_splitter
 from app.core.config import settings
 from app.core.models import Chunk
+from app.generation.llm_client import LLMClient
 from app.ingestion.loaders import get_loader
 
 logger = logging.getLogger(__name__)
@@ -85,8 +87,16 @@ class IngestionManifest:
 
 
 class IngestionPipeline:
-    def __init__(self, chunk_size: int | None = None, chunk_overlap: int | None = None):
+    def __init__(
+        self,
+        chunk_size: int | None = None,
+        chunk_overlap: int | None = None,
+        contextual_mode: str | None = None,
+        llm_client: LLMClient | None = None,
+    ):
         self.splitter = get_splitter(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
+        resolved_mode = settings.contextual_retrieval_mode if contextual_mode is None else contextual_mode
+        self.contextual_enricher = ContextualEnricher(mode=resolved_mode, llm_client=llm_client)
 
     def _discover_supported_files(self, directory_path: str) -> dict[str, str]:
         """Return mapping of normalized relative `file_name` -> absolute `file_path`."""
@@ -115,7 +125,9 @@ class IngestionPipeline:
             abs_path = os.path.abspath(doc.metadata.file_path)
             rel_path = os.path.relpath(abs_path, base_dir)
             doc.metadata.file_name = rel_path.replace(os.sep, "/")
-            chunks.extend(self.splitter.split_document(doc))
+            doc_chunks = self.splitter.split_document(doc)
+            doc_chunks = self.contextual_enricher.enrich_chunks(doc, doc_chunks)
+            chunks.extend(doc_chunks)
         return chunks
 
     def process_directory(self, directory_path: str) -> list[Chunk]:

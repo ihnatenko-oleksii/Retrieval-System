@@ -1,3 +1,7 @@
+"""Reranking backends: CrossEncoder, Qwen3 Reranker, FlashRank ONNX, and ColBERT MaxSim."""
+
+from __future__ import annotations
+
 import logging
 from typing import Any
 
@@ -51,12 +55,12 @@ class Qwen3RerankerModel:
             raise RerankerUnavailable(f"Qwen3 reranker {model_name} has no yes/no scorer tokens")
 
         prefix = (
-            '<|im_start|>system\n'
-            'Judge whether the Document meets the requirements based on the Query and the Instruct provided. '
+            "<|im_start|>system\n"
+            "Judge whether the Document meets the requirements based on the Query and the Instruct provided. "
             'Note that the answer can only be "yes" or "no".<|im_end|>\n'
-            '<|im_start|>user\n'
+            "<|im_start|>user\n"
         )
-        suffix = '<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n'
+        suffix = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
         self.prefix_tokens = self.tokenizer.encode(prefix, add_special_tokens=False)
         self.suffix_tokens = self.tokenizer.encode(suffix, add_special_tokens=False)
 
@@ -93,9 +97,6 @@ class Qwen3RerankerModel:
                         for query, document in batch_pairs
                     ]
                     inputs = self._process_inputs(texts)
-                    # Qwen3 exposes logits_to_keep; computing only the final
-                    # scorer position avoids materializing logits for every
-                    # token in the long candidate sequence.
                     logits = self.model(**inputs, logits_to_keep=1).logits[:, -1, :]
                     selected = logits[:, [self.false_token_id, self.true_token_id]]
                     probabilities = self._torch.log_softmax(selected, dim=1)[:, 1].exp()
@@ -107,39 +108,169 @@ class Qwen3RerankerModel:
         return np.asarray(scores, dtype=np.float32)
 
 
+class FlashRankRerankerModel:
+    """Fast CPU-friendly ONNX reranker via optional `flashrank` package."""
+
+    def __init__(self, model_name: str = "ms-marco-MiniLM-L-12-v2") -> None:
+        try:
+            from flashrank import Ranker, RerankRequest
+
+            self._request_cls = RerankRequest
+            self.ranker = Ranker(model_name=model_name)
+            self.model_name = model_name
+        except Exception as exc:
+            raise RerankerUnavailable(
+                f"FlashRank reranker {model_name} unavailable (install optional 'flashrank'): "
+                f"{type(exc).__name__}: {exc}"
+            ) from exc
+
+    def predict(self, pairs: list[tuple[str, str]] | list[list[str]]) -> np.ndarray:
+        if not pairs:
+            return np.asarray([], dtype=np.float32)
+        query = str(pairs[0][0])
+        passages = [{"id": idx, "text": str(doc)} for idx, (_, doc) in enumerate(pairs)]
+        results = self.ranker.rerank(self._request_cls(query=query, passages=passages))
+        scores = np.zeros(len(pairs), dtype=np.float32)
+        for item in results:
+            scores[int(item["id"])] = float(item["score"])
+        return scores
+
+
+class ColBERTMaxSimRerankerModel:
+    """Lightweight late-interaction ColBERT MaxSim reranker using Transformers token embeddings.
+
+    Works with `answerdotai/answerai-colbert-small-v1` or any encoder checkpoint without
+    requiring heavy external ColBERT indexing frameworks.
+    """
+
+    def __init__(
+        self,
+        model_name: str = "answerdotai/answerai-colbert-small-v1",
+        *,
+        max_length: int = 512,
+    ) -> None:
+        try:
+            import torch
+            from transformers import AutoModel, AutoTokenizer
+
+            self._torch = torch
+            self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+            self.model = AutoModel.from_pretrained(model_name).eval()
+            self.model_name = model_name
+            self.max_length = max_length
+            self.device = next(self.model.parameters()).device
+        except Exception as exc:
+            raise RerankerUnavailable(
+                f"ColBERT MaxSim reranker {model_name} failed to load: {type(exc).__name__}: {exc}"
+            ) from exc
+
+    def _encode_tokens(self, texts: list[str]) -> tuple[Any, Any]:
+        encoded = self.tokenizer(
+            texts,
+            padding=True,
+            truncation=True,
+            max_length=self.max_length,
+            return_tensors="pt",
+        )
+        encoded = {k: v.to(self.device) for k, v in encoded.items()}
+        with self._torch.inference_mode():
+            outputs = self.model(**encoded)
+            hidden = outputs.last_hidden_state
+            normed = self._torch.nn.functional.normalize(hidden, p=2, dim=-1)
+        return normed, encoded["attention_mask"]
+
+    @staticmethod
+    def maxsim_score(query_emb: np.ndarray, doc_emb: np.ndarray, query_mask: np.ndarray, doc_mask: np.ndarray) -> float:
+        """Compute ColBERT MaxSim: sum_i max_j (q_i . d_j) over valid non-padding tokens."""
+        q_valid = query_emb[query_mask.astype(bool)]
+        d_valid = doc_emb[doc_mask.astype(bool)]
+        if q_valid.size == 0 or d_valid.size == 0:
+            return 0.0
+        sim_matrix = q_valid @ d_valid.T
+        return float(sim_matrix.max(axis=1).sum())
+
+    def predict(self, pairs: list[tuple[str, str]] | list[list[str]]) -> np.ndarray:
+        if not pairs:
+            return np.asarray([], dtype=np.float32)
+        query = str(pairs[0][0])
+        docs = [str(doc) for _, doc in pairs]
+        q_emb, q_mask = self._encode_tokens([query])
+        d_emb, d_mask = self._encode_tokens(docs)
+        q_np = q_emb[0].detach().cpu().numpy()
+        q_mask_np = q_mask[0].detach().cpu().numpy()
+        d_np = d_emb.detach().cpu().numpy()
+        d_mask_np = d_mask.detach().cpu().numpy()
+        scores = [
+            self.maxsim_score(q_np, d_np[i], q_mask_np, d_mask_np[i])
+            for i in range(len(docs))
+        ]
+        return np.asarray(scores, dtype=np.float32)
+
+
 class Reranker:
-    def __init__(self, model_name: str | None = None, force_load: bool = False):
+    def __init__(
+        self,
+        model_name: str | None = None,
+        force_load: bool = False,
+        backend: str | None = None,
+    ):
         self.model_name = model_name or settings.reranker_model
+        self.backend = (backend or settings.reranker_backend or "auto").strip().lower()
         self.model = None
-        # Load eagerly either when enabled in settings OR when force_load=True
-        # (used by the tuning UI which flips the flag per trial).
         if settings.reranker_on or force_load:
             self._load_model()
+
+    def _resolved_backend(self) -> str:
+        if self.backend != "auto":
+            return self.backend
+        lower = self.model_name.lower()
+        if lower.startswith("qwen/qwen3-reranker"):
+            return "qwen3"
+        if "colbert" in lower:
+            return "colbert"
+        if lower.startswith("flashrank:") or lower in {"ms-marco-tinybert-l-2-v2", "ms-marco-minilm-l-12-v2"}:
+            return "flashrank"
+        return "cross_encoder"
+
+    def _is_strict_backend(self) -> bool:
+        return self._resolved_backend() in {"qwen3", "colbert", "flashrank"}
 
     def _load_model(self):
         if self.model is not None:
             return
+        resolved = self._resolved_backend()
         try:
-            if self.model_name.lower().startswith("qwen/qwen3-reranker"):
+            if resolved == "qwen3":
                 self.model = Qwen3RerankerModel(self.model_name)
                 logger.info("Loaded Transformers Qwen3 reranker: %s", self.model_name)
+            elif resolved == "flashrank":
+                clean_name = self.model_name.removeprefix("flashrank:")
+                self.model = FlashRankRerankerModel(clean_name)
+                logger.info("Loaded FlashRank ONNX reranker: %s", clean_name)
+            elif resolved == "colbert":
+                self.model = ColBERTMaxSimRerankerModel(self.model_name)
+                logger.info("Loaded ColBERT MaxSim reranker: %s", self.model_name)
             else:
                 self.model = CrossEncoder(self.model_name, max_length=512)
                 logger.info("Loaded CrossEncoder reranker: %s", self.model_name)
         except Exception as e:
-            logger.error("Failed to load reranker %s: %s", self.model_name, e)
-            if self.model_name.lower().startswith("qwen/qwen3-reranker"):
+            logger.error("Failed to load reranker %s (%s): %s", self.model_name, resolved, e)
+            if self._is_strict_backend():
                 if isinstance(e, RerankerUnavailable):
                     raise
                 raise RerankerUnavailable(
-                    f"Qwen3 reranker {self.model_name} failed to load: {type(e).__name__}: {e}"
+                    f"{resolved} reranker {self.model_name} failed to load: {type(e).__name__}: {e}"
                 ) from e
+
+    def _backend_label(self) -> str:
+        resolved = self._resolved_backend()
+        return {"qwen3": "Qwen3", "colbert": "ColBERT", "flashrank": "FlashRank"}.get(resolved, resolved)
 
     def rerank(
         self,
         query: str,
         retrieved_chunks: list[tuple[str, dict, float]],
-        top_n: int = None,
+        top_n: int | None = None,
         enabled: bool | None = None,
     ) -> list[tuple[str, dict, float]]:
         rerank_enabled = settings.reranker_on if enabled is None else bool(enabled)
@@ -149,8 +280,8 @@ class Reranker:
         if self.model is None:
             self._load_model()
         if self.model is None:
-            if self.model_name.lower().startswith("qwen/qwen3-reranker"):
-                raise RerankerUnavailable(f"Qwen3 reranker {self.model_name} is unavailable")
+            if self._is_strict_backend():
+                raise RerankerUnavailable(f"{self._backend_label()} reranker {self.model_name} is unavailable")
             return retrieved_chunks[:top_n] if top_n else retrieved_chunks
 
         if top_n is None:
@@ -170,11 +301,11 @@ class Reranker:
             reranked = sorted(scored_chunks, key=lambda x: x[2], reverse=True)
             return reranked[:top_n]
         except Exception as e:
-            logger.error(f"Reranking failed: {e}")
-            if self.model_name.lower().startswith("qwen/qwen3-reranker"):
+            logger.error("Reranking failed: %s", e)
+            if self._is_strict_backend():
                 if isinstance(e, RerankerUnavailable):
                     raise
                 raise RerankerUnavailable(
-                    f"Qwen3 reranker {self.model_name} inference failed: {type(e).__name__}: {e}"
+                    f"{self._backend_label()} reranker {self.model_name} inference failed: {type(e).__name__}: {e}"
                 ) from e
             return retrieved_chunks[:top_n] if top_n else retrieved_chunks
