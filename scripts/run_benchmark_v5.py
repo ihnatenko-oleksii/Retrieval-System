@@ -269,7 +269,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run sealed benchmark-v5 evaluation.")
     parser.add_argument("--split", choices=["dev", "test"], default="test")
     parser.add_argument("--provider", default="openrouter")
-    parser.add_argument("--model", default="google/gemini-3.5-flash-lite")
+    parser.add_argument("--model", default="openrouter/free")
     parser.add_argument("--skip-generation", action="store_true")
     parser.add_argument("--top-k", type=int, default=5)
     args = parser.parse_args()

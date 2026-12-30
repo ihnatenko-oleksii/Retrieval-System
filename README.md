@@ -47,16 +47,16 @@ See [full methodology & CIs](docs/retrieval_results/phase5_final_results.md) and
 
 ### 2. Sealed `benchmark-v5` End-to-End RAG & Abstention (36 natural-language queries)
 
-Module-disjoint dev/test split (`docs/benchmark_v5/manifest.json`) with **zero template artifacts**, covering **14 single-hop**, **12 multi-hop**, and **10 unanswerable** queries evaluated end-to-end with `google/gemini-3.5-flash-lite` via OpenRouter:
+Module-disjoint dev/test split (`docs/benchmark_v5/manifest.json`) with **zero template artifacts**, covering **14 single-hop**, **12 multi-hop**, and **10 unanswerable** queries evaluated end-to-end using OpenRouter's free tier (`liquid/lfm-3-1.7b:free`):
 
-| System | Overall R@5 (95% CI) | Multi-Hop R@5 | Faithfulness | Citation F1 | Abstention Acc (95% CI) | Invalid Cit. Rate | Ret. p50 / p95 ms |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `bm25-single-shot` | 0.885 [0.808, 0.962] | 0.750 | 0.958 | 0.902 | 0.750 [0.611, 0.889] | 0.000 | 14.1 / 24.8 |
-| `contextual-bm25-grounded` | 0.865 [0.788, 0.942] | 0.708 | **0.984** | **0.944** | 0.722 [0.583, 0.861] | 0.000 | 18.6 / 30.0 |
-| **`contextual-agentic-crag`** | **0.942 [0.865, 1.000]** | **0.875** | 0.968 | 0.913 | **0.778 [0.639, 0.917]** | **0.000** | 20.0 / 46.7 |
+| System | Overall R@5 (95% CI) | Multi-Hop R@5 | Faithfulness | Citation F1 | Abstention Acc (95% CI) | Abstention F1 | Invalid Cit. Rate | Ret. p50 / p95 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `bm25-single-shot` | 0.885 [0.808, 0.962] | 0.750 | 0.882 | 0.587 | 0.861 [0.750, 0.972] | 0.800 | 0.000 | 11.0 / 20.7 |
+| `contextual-bm25-grounded` | 0.865 [0.788, 0.942] | 0.708 | **0.899** | **0.625** | 0.722 [0.556, 0.861] | 0.545 | 0.050 | 12.2 / 20.1 |
+| **`contextual-agentic-crag`** | **0.942 [0.865, 1.000]** | **0.875** | 0.890 | 0.623 | **0.917 [0.806, 1.000]** | **0.870** | **0.000** | 14.8 / 35.3 |
 
-- **Key finding:** Bounded Agentic CRAG lifted **Multi-Hop Recall@5 from 0.750 → 0.875 (+12.5 pts)** and overall Recall@5 to **0.942**, while maintaining **0.000 invalid citation rate** and **100% abstention on unanswerable queries**.
-- **Honest failure modes:** On CPU-only BM25 runs, fine-grained parameter questions (e.g., `asyncio.gather(..., return_exceptions=True)`, `tempfile.NamedTemporaryFile(delete=True)`) occasionally missed the exact subsection chunk in top-5, causing conservative abstentions. See [docs/benchmark_v5/results_test.md](docs/benchmark_v5/results_test.md).
+- **Key finding:** Bounded Agentic CRAG lifted **Multi-Hop Recall@5 from 0.750 → 0.875 (+12.5 pts)**, overall Recall@5 to **0.942**, and **Abstention Accuracy to 0.917** (`Abstention F1 = 0.870`, `Answerable Coverage = 0.885`, `0.000` invalid citations) even with a free 1.7B model.
+- **Honest failure modes:** On CPU-only BM25 runs, fine-grained parameter questions (e.g., `asyncio.gather(..., return_exceptions=True)`, `tempfile.NamedTemporaryFile(delete=True)`) occasionally missed the exact subsection chunk in top-5, causing conservative abstentions; free-tier upstream 429s also occurred during bursty runs (mitigated by exponential backoff and JSON disk caching). See [docs/benchmark_v5/results_test.md](docs/benchmark_v5/results_test.md).
 
 ### 3. Public BEIR Benchmarks (`SciFact` & `NFCorpus`) + Colab T4 GPU Suite
 

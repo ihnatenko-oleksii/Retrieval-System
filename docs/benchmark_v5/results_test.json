@@ -4,7 +4,7 @@
   "query_count": 36,
   "llm_enabled": true,
   "llm_provider": "openrouter",
-  "llm_model": "google/gemini-3.5-flash-lite",
+  "llm_model": "liquid/lfm-3-1.7b:free",
   "systems": [
     {
       "system": "bm25-single-shot",
@@ -33,8 +33,8 @@
           "ci_high": 0.875,
           "n": 12
         },
-        "p50_ms": 14.12,
-        "p95_ms": 24.8
+        "p50_ms": 10.99,
+        "p95_ms": 20.7
       },
       "failure_examples": [
         {
@@ -44,21 +44,9 @@
           "abstained": true
         },
         {
-          "case_id": "v5-test-sh-06",
-          "type": "false_abstention",
-          "query": "How does json.dumps handle custom object serialization via the default argument?",
-          "abstained": true
-        },
-        {
           "case_id": "v5-test-sh-11",
           "type": "false_abstention",
           "query": "How does tempfile.NamedTemporaryFile behave with delete=True across platforms?",
-          "abstained": true
-        },
-        {
-          "case_id": "v5-test-sh-12",
-          "type": "false_abstention",
-          "query": "When should time.monotonic or time.perf_counter be used instead of time.time?",
           "abstained": true
         },
         {
@@ -76,12 +64,6 @@
             "multiprocessing.md",
             "multiprocessing.md"
           ]
-        },
-        {
-          "case_id": "v5-test-mh-05",
-          "type": "false_abstention",
-          "query": "How do socket.settimeout and selectors.DefaultSelector differ when multiplexing non-blocking I/O?",
-          "abstained": true
         },
         {
           "case_id": "v5-test-mh-06",
@@ -104,6 +86,54 @@
           "type": "false_abstention",
           "query": "Compare io.StringIO in-memory text streams versus pathlib.Path.open for disk file I/O.",
           "abstained": true
+        },
+        {
+          "case_id": "v5-test-mh-08",
+          "type": "retrieval_miss_multi_hop",
+          "query": "Compare importlib.import_module for dynamic imports versus sys.path for module search resolution.",
+          "expected": [
+            "importlib.md",
+            "sys.md"
+          ],
+          "retrieved": [
+            "importlib.md",
+            "importlib.md",
+            "importlib.md",
+            "importlib.md",
+            "importlib.md"
+          ]
+        },
+        {
+          "case_id": "v5-test-mh-09",
+          "type": "retrieval_miss_multi_hop",
+          "query": "How do traceback.format_exc and sys.exc_info expose exception stack frames?",
+          "expected": [
+            "traceback.md",
+            "sys.md"
+          ],
+          "retrieved": [
+            "logging.md",
+            "logging.md",
+            "traceback.md",
+            "traceback.md",
+            "logging.md"
+          ]
+        },
+        {
+          "case_id": "v5-test-mh-10",
+          "type": "retrieval_miss_multi_hop",
+          "query": "Compare http.server for local development serving versus urllib.request.urlopen for fetching remote URLs.",
+          "expected": [
+            "http_server.md",
+            "urllib_request.md"
+          ],
+          "retrieved": [
+            "urllib_request.md",
+            "urllib_request.md",
+            "urllib_request.md",
+            "urllib_request.md",
+            "urllib_request.md"
+          ]
         }
       ],
       "generation": {
@@ -111,34 +141,34 @@
         "answerable_cases": 26,
         "unanswerable_cases": 10,
         "faithfulness": {
-          "mean": 0.9581,
-          "ci_low": 0.914,
-          "ci_high": 0.9973,
-          "n": 17
+          "mean": 0.8819,
+          "ci_low": 0.8186,
+          "ci_high": 0.9389,
+          "n": 21
         },
         "citation_precision": {
-          "mean": 1.0,
-          "ci_low": 1.0,
-          "ci_high": 1.0,
-          "n": 17
+          "mean": 0.8535,
+          "ci_low": 0.7222,
+          "ci_high": 0.9599,
+          "n": 21
         },
         "citation_recall": {
-          "mean": 0.8208,
-          "ci_low": 0.6978,
-          "ci_high": 0.9196,
-          "n": 17
+          "mean": 0.4472,
+          "ci_low": 0.3416,
+          "ci_high": 0.5576,
+          "n": 21
         },
-        "citation_f1": 0.9016,
+        "citation_f1": 0.5869,
         "abstention_accuracy": {
-          "mean": 0.75,
-          "ci_low": 0.6111,
-          "ci_high": 0.8889,
+          "mean": 0.8611,
+          "ci_low": 0.75,
+          "ci_high": 0.9722,
           "n": 36
         },
-        "abstention_precision": 0.5263,
+        "abstention_precision": 0.6667,
         "abstention_recall": 1.0,
-        "abstention_f1": 0.6897,
-        "answerable_coverage": 0.6538,
+        "abstention_f1": 0.8,
+        "answerable_coverage": 0.8077,
         "invalid_citation_rate": 0.0
       }
     },
@@ -169,8 +199,8 @@
           "ci_high": 0.8333,
           "n": 12
         },
-        "p50_ms": 18.55,
-        "p95_ms": 29.96
+        "p50_ms": 12.18,
+        "p95_ms": 20.14
       },
       "failure_examples": [
         {
@@ -180,21 +210,9 @@
           "abstained": true
         },
         {
-          "case_id": "v5-test-sh-06",
-          "type": "false_abstention",
-          "query": "How does json.dumps handle custom object serialization via the default argument?",
-          "abstained": true
-        },
-        {
           "case_id": "v5-test-sh-11",
           "type": "false_abstention",
           "query": "How does tempfile.NamedTemporaryFile behave with delete=True across platforms?",
-          "abstained": true
-        },
-        {
-          "case_id": "v5-test-sh-12",
-          "type": "false_abstention",
-          "query": "When should time.monotonic or time.perf_counter be used instead of time.time?",
           "abstained": true
         },
         {
@@ -212,12 +230,6 @@
             "multiprocessing.md",
             "multiprocessing.md"
           ]
-        },
-        {
-          "case_id": "v5-test-mh-05",
-          "type": "false_abstention",
-          "query": "How do socket.settimeout and selectors.DefaultSelector differ when multiplexing non-blocking I/O?",
-          "abstained": true
         },
         {
           "case_id": "v5-test-mh-06",
@@ -240,6 +252,44 @@
           "type": "false_abstention",
           "query": "Compare io.StringIO in-memory text streams versus pathlib.Path.open for disk file I/O.",
           "abstained": true
+        },
+        {
+          "case_id": "v5-test-mh-07",
+          "type": "retrieval_miss_multi_hop",
+          "query": "How do inspect.signature and typing.get_type_hints work together to introspect annotated functions?",
+          "expected": [
+            "inspect.md",
+            "typing.md"
+          ],
+          "retrieved": [
+            "typing.md",
+            "typing.md",
+            "typing.md",
+            "typing.md",
+            "typing.md"
+          ]
+        },
+        {
+          "case_id": "v5-test-mh-07",
+          "type": "false_abstention",
+          "query": "How do inspect.signature and typing.get_type_hints work together to introspect annotated functions?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-mh-08",
+          "type": "retrieval_miss_multi_hop",
+          "query": "Compare importlib.import_module for dynamic imports versus sys.path for module search resolution.",
+          "expected": [
+            "importlib.md",
+            "sys.md"
+          ],
+          "retrieved": [
+            "importlib.md",
+            "importlib.md",
+            "importlib.md",
+            "importlib.md",
+            "importlib.md"
+          ]
         }
       ],
       "generation": {
@@ -247,35 +297,35 @@
         "answerable_cases": 26,
         "unanswerable_cases": 10,
         "faithfulness": {
-          "mean": 0.9844,
-          "ci_low": 0.9531,
-          "ci_high": 1.0,
-          "n": 16
+          "mean": 0.8987,
+          "ci_low": 0.8553,
+          "ci_high": 0.9402,
+          "n": 20
         },
         "citation_precision": {
-          "mean": 1.0,
-          "ci_low": 1.0,
-          "ci_high": 1.0,
-          "n": 16
+          "mean": 0.8777,
+          "ci_low": 0.7924,
+          "ci_high": 0.9475,
+          "n": 20
         },
         "citation_recall": {
-          "mean": 0.8934,
-          "ci_low": 0.8365,
-          "ci_high": 0.949,
-          "n": 16
+          "mean": 0.4859,
+          "ci_low": 0.3924,
+          "ci_high": 0.585,
+          "n": 20
         },
-        "citation_f1": 0.9437,
+        "citation_f1": 0.6255,
         "abstention_accuracy": {
           "mean": 0.7222,
-          "ci_low": 0.5833,
+          "ci_low": 0.5556,
           "ci_high": 0.8611,
           "n": 36
         },
         "abstention_precision": 0.5,
-        "abstention_recall": 1.0,
-        "abstention_f1": 0.6667,
-        "answerable_coverage": 0.6154,
-        "invalid_citation_rate": 0.0
+        "abstention_recall": 0.6,
+        "abstention_f1": 0.5455,
+        "answerable_coverage": 0.7692,
+        "invalid_citation_rate": 0.05
       }
     },
     {
@@ -305,8 +355,8 @@
           "ci_high": 1.0,
           "n": 12
         },
-        "p50_ms": 20.01,
-        "p95_ms": 46.7
+        "p50_ms": 14.84,
+        "p95_ms": 35.29
       },
       "failure_examples": [
         {
@@ -316,21 +366,9 @@
           "abstained": true
         },
         {
-          "case_id": "v5-test-sh-06",
-          "type": "false_abstention",
-          "query": "How does json.dumps handle custom object serialization via the default argument?",
-          "abstained": true
-        },
-        {
           "case_id": "v5-test-sh-11",
           "type": "false_abstention",
           "query": "How does tempfile.NamedTemporaryFile behave with delete=True across platforms?",
-          "abstained": true
-        },
-        {
-          "case_id": "v5-test-sh-12",
-          "type": "false_abstention",
-          "query": "When should time.monotonic or time.perf_counter be used instead of time.time?",
           "abstained": true
         },
         {
@@ -348,12 +386,6 @@
             "multiprocessing.md",
             "multiprocessing.md"
           ]
-        },
-        {
-          "case_id": "v5-test-mh-05",
-          "type": "false_abstention",
-          "query": "How do socket.settimeout and selectors.DefaultSelector differ when multiplexing non-blocking I/O?",
-          "abstained": true
         },
         {
           "case_id": "v5-test-mh-07",
@@ -376,6 +408,22 @@
           "type": "false_abstention",
           "query": "How do inspect.signature and typing.get_type_hints work together to introspect annotated functions?",
           "abstained": true
+        },
+        {
+          "case_id": "v5-test-mh-09",
+          "type": "retrieval_miss_multi_hop",
+          "query": "How do traceback.format_exc and sys.exc_info expose exception stack frames?",
+          "expected": [
+            "traceback.md",
+            "sys.md"
+          ],
+          "retrieved": [
+            "logging.md",
+            "logging.md",
+            "traceback.md",
+            "traceback.md",
+            "inspect.md"
+          ]
         }
       ],
       "generation": {
@@ -383,34 +431,34 @@
         "answerable_cases": 26,
         "unanswerable_cases": 10,
         "faithfulness": {
-          "mean": 0.9681,
-          "ci_low": 0.9319,
-          "ci_high": 1.0,
-          "n": 18
+          "mean": 0.8901,
+          "ci_low": 0.8504,
+          "ci_high": 0.929,
+          "n": 23
         },
         "citation_precision": {
-          "mean": 1.0,
-          "ci_low": 1.0,
-          "ci_high": 1.0,
-          "n": 18
+          "mean": 0.8988,
+          "ci_low": 0.8269,
+          "ci_high": 0.959,
+          "n": 23
         },
         "citation_recall": {
-          "mean": 0.8401,
-          "ci_low": 0.7722,
-          "ci_high": 0.9062,
-          "n": 18
+          "mean": 0.4767,
+          "ci_low": 0.3826,
+          "ci_high": 0.57,
+          "n": 23
         },
-        "citation_f1": 0.9131,
+        "citation_f1": 0.623,
         "abstention_accuracy": {
-          "mean": 0.7778,
-          "ci_low": 0.6389,
-          "ci_high": 0.9167,
+          "mean": 0.9167,
+          "ci_low": 0.8056,
+          "ci_high": 1.0,
           "n": 36
         },
-        "abstention_precision": 0.5556,
+        "abstention_precision": 0.7692,
         "abstention_recall": 1.0,
-        "abstention_f1": 0.7143,
-        "answerable_coverage": 0.6923,
+        "abstention_f1": 0.8696,
+        "answerable_coverage": 0.8846,
         "invalid_citation_rate": 0.0
       }
     }
@@ -440,9 +488,9 @@
       "candidate": "contextual-bm25-grounded",
       "metric": "abstention_accuracy",
       "delta": {
-        "mean": -0.0278,
-        "ci_low": -0.0833,
-        "ci_high": 0.0,
+        "mean": -0.1389,
+        "ci_low": -0.2778,
+        "ci_high": -0.0278,
         "n": 36
       }
     },
@@ -470,9 +518,9 @@
       "candidate": "contextual-agentic-crag",
       "metric": "abstention_accuracy",
       "delta": {
-        "mean": 0.0278,
+        "mean": 0.0556,
         "ci_low": -0.0556,
-        "ci_high": 0.1389,
+        "ci_high": 0.1667,
         "n": 36
       }
     }
