@@ -133,6 +133,19 @@ class VectorStore:
                 logger.exception("Failed to insert batch %d", i // batch_size + 1)
                 raise
 
+    def delete_by_ids(self, ids: list[str]) -> int:
+        """Delete chunks by their ChromaDB document IDs."""
+        if not ids:
+            return 0
+        self.collection.delete(ids=ids)
+        return len(ids)
+
+    def delete_by_file_name(self, file_name: str) -> None:
+        """Delete all chunks belonging to a given relative file_name."""
+        if not file_name:
+            return
+        self.collection.delete(where={"file_name": file_name})
+
     def query(self, query_text: str, n_results: int = None) -> dict:
         if n_results is None:
             n_results = settings.retrieval_top_k

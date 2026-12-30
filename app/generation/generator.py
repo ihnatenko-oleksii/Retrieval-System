@@ -3,13 +3,26 @@ import logging
 import ollama
 
 from app.core.config import settings
+from app.generation.llm_client import LLMClient
 
 logger = logging.getLogger(__name__)
 
 
 class Generator:
-    def __init__(self, model_name: str = None):
+    def __init__(
+        self,
+        model_name: str | None = None,
+        provider: str | None = None,
+        llm_client: LLMClient | None = None,
+    ):
         self.model_name = model_name or settings.llm_model
+        self.provider = (provider or settings.llm_provider or "ollama").strip().lower()
+        self.llm_client = llm_client or LLMClient(
+            provider=self.provider,
+            model=self.model_name,
+            # Dynamic lookup preserves monkeypatching `app.generation.generator.ollama.chat` in tests.
+            ollama_chat_fn=lambda **kw: ollama.chat(**kw),
+        )
 
     def _build_prompt(self, query: str, context: str) -> str:
         prompt = f"""
@@ -95,14 +108,15 @@ Answer:
         messages.append({"role": "user", "content": prompt})
 
         try:
-            response = ollama.chat(model=self.model_name, messages=messages)
-            answer = response.get("message", {}).get("content", "")
+            response = self.llm_client.chat(messages, model=self.model_name)
+            answer = response.content
         except Exception as e:
             logger.error(f"Error during LLM generation: {e}")
             answer = f"Error generating answer: {str(e)}"
 
+        provider_label = "local LLM" if self.llm_client.provider == "ollama" else f"{self.llm_client.provider} LLM"
         return {
             "final_answer": answer,
             "retrieved_sources": sources,
-            "confidence_notes": "Generated using local LLM with provided context.",
+            "confidence_notes": f"Generated using {provider_label} with provided context.",
         }

@@ -56,6 +56,8 @@ class AskRequest(BaseModel):
 
 class IngestRequest(BaseModel):
     directory: str = Field(min_length=1)
+    incremental: bool = True
+    full_rebuild: bool = False
 
 
 @app.get("/health")
@@ -84,6 +86,20 @@ def ingest_directory(
         raise HTTPException(status_code=400, detail=f"Directory not found: {req.directory}")
 
     pipeline = IngestionPipeline()
+    persist_dir = getattr(bm25_store, "persist_dir", None)
+    if req.incremental and isinstance(persist_dir, str):
+        manifest_path = os.path.join(persist_dir, "ingestion_manifest.json")
+        report = pipeline.sync_directory(
+            req.directory,
+            vector_store,
+            bm25_store,
+            manifest_path=manifest_path,
+            full_rebuild=req.full_rebuild,
+        )
+        if report.chunks_added == 0 and report.total_files_tracked == 0:
+            return {"status": "success", "chunks_indexed": 0, "message": "No documents found."}
+        return {"status": "success", "chunks_indexed": report.chunks_added, "sync_report": report.to_dict()}
+
     chunks = pipeline.process_directory(req.directory)
     if chunks:
         vector_store.add_chunks(chunks)

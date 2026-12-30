@@ -3,6 +3,7 @@ import logging
 import ollama
 
 from app.core.config import settings
+from app.generation.llm_client import LLMClient
 
 logger = logging.getLogger(__name__)
 
@@ -12,29 +13,46 @@ DETERMINISTIC_LLM_OPTIONS = {"temperature": 0, "seed": 1729, "num_predict": 128}
 class QueryRewriter:
     def __init__(
         self,
-        model_name: str = None,
+        model_name: str | None = None,
         timeout_seconds: float | None = None,
         strict: bool = False,
+        provider: str | None = None,
+        llm_client: LLMClient | None = None,
     ):
         self.model_name = model_name or settings.llm_model
         self.timeout_seconds = timeout_seconds
         self.strict = strict
+        self.provider = (provider or settings.llm_provider or "ollama").strip().lower()
         self._client = ollama.Client(timeout=timeout_seconds) if timeout_seconds is not None else None
+        self.llm_client = llm_client or LLMClient(
+            provider=self.provider,
+            model=self.model_name,
+            timeout_seconds=timeout_seconds,
+            ollama_chat_fn=self._ollama_chat,
+        )
         self._rewrite_cache: dict[tuple[str, str, bool], str] = {}
         self._expansion_cache: dict[tuple[str, int], list[str]] = {}
 
-    def _chat(self, messages: list[dict[str, str]]):
-        kwargs = {
-            "model": self.model_name,
-            "messages": messages,
-            "options": DETERMINISTIC_LLM_OPTIONS,
-        }
+    def _ollama_chat(self, **kwargs):
         if self._client is not None:
             return self._client.chat(**kwargs)
         return ollama.chat(**kwargs)
 
+    def _chat(self, messages: list[dict[str, str]]) -> str:
+        response = self.llm_client.chat(
+            messages,
+            model=self.model_name,
+            temperature=0,
+            max_tokens=128,
+            seed=1729,
+            options=DETERMINISTIC_LLM_OPTIONS,
+        )
+        return response.content
+
     @staticmethod
     def _response_content(response) -> str:
+        if isinstance(response, str):
+            return response
         if isinstance(response, dict):
             return str(response.get("message", {}).get("content", ""))
         message = getattr(response, "message", None)

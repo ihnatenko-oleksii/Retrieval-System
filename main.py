@@ -16,30 +16,25 @@ app = typer.Typer(help="Production RAG System CLI")
 
 
 @app.command()
-def ingest(directory: str):
+def ingest(
+    directory: str,
+    full: bool = typer.Option(False, "--full", help="Force full re-ingestion ignoring SHA-256 manifest."),
+):
     """
-    Ingest documents from a given directory recursively.
+    Ingest documents from a given directory recursively using incremental SHA-256 sync.
     """
-    typer.echo(f"Scanning and ingesting directory: {directory}")
+    typer.echo(f"Scanning and syncing directory: {directory}")
 
     pipeline = IngestionPipeline()
-    chunks = pipeline.process_directory(directory)
+    store = VectorStore()
+    bm25_store = BM25Store()
+    report = pipeline.sync_directory(directory, store, bm25_store, full_rebuild=full)
 
-    typer.echo(f"Extracted {len(chunks)} chunks.")
-    if chunks:
-        typer.echo("Storing embeddings into ChromaDB and indexing BM25... This might take a moment.")
-
-        # Dense vector store
-        store = VectorStore()
-        store.add_chunks(chunks)
-
-        # Sparse vector store (BM25)
-        bm25_store = BM25Store()
-        bm25_store.add_chunks(chunks)
-
-        typer.echo("Ingestion complete.")
-    else:
-        typer.echo("No chunks to store.")
+    typer.echo(
+        f"Sync complete: +{report.files_added} added, ~{report.files_modified} modified, "
+        f"={report.files_unchanged} unchanged, -{report.files_deleted} deleted "
+        f"(+{report.chunks_added} / -{report.chunks_deleted} chunks)."
+    )
 
 
 @app.command()

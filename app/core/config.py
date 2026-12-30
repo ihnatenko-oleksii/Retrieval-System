@@ -17,8 +17,18 @@ class Settings(BaseSettings):
     # unprompted. Keep this exact text aligned with the validated benchmark.
     embedding_query_instruction: str | None = DEFAULT_QWEN3_QUERY_INSTRUCTION
 
-    # LLM Model
+    # LLM Provider & Model (Ollama local-first default; supports openrouter, gemini, groq, openai)
+    llm_provider: str = "ollama"
+    llm_base_url: str | None = None
+    llm_api_key: str | None = None
     llm_model: str = "qwen3.5:4b-mlx"
+    llm_cache_dir: str = "./storage/llm_cache"
+    llm_cache_enabled: bool = True
+    llm_timeout_seconds: float = 60.0
+    llm_max_retries: int = 4
+
+    # Ingestion manifest for incremental SHA-256 sync
+    ingestion_manifest_path: str = "./storage/ingestion_manifest.json"
 
     # Chunking
     chunk_size: int = 1000

@@ -105,6 +105,31 @@ class BM25Store:
         self._rebuild_index()
         self.save()
 
+    def delete_by_ids(self, ids: list[str]) -> int:
+        """Remove chunks matching the given IDs, rebuild BM25, and persist."""
+        if not ids or not self.chunks:
+            return 0
+        id_set = set(ids)
+        before = len(self.chunks)
+        self.chunks = [c for c in self.chunks if c.get("id") not in id_set]
+        removed = before - len(self.chunks)
+        if removed:
+            self._rebuild_index()
+            self.save()
+        return removed
+
+    def delete_by_file_name(self, file_name: str) -> int:
+        """Remove all chunks belonging to a given relative file_name, rebuild BM25, and persist."""
+        if not file_name or not self.chunks:
+            return 0
+        before = len(self.chunks)
+        self.chunks = [c for c in self.chunks if c.get("metadata", {}).get("file_name") != file_name]
+        removed = before - len(self.chunks)
+        if removed:
+            self._rebuild_index()
+            self.save()
+        return removed
+
     def query(self, query_text: str, n_results: int = 5) -> list[tuple[str, dict, float]]:
         if not self.bm25 or not self.chunks:
             return []
