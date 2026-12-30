@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     # Retrieval
     retrieval_top_k: int = 3
 
+    # Opt-in Bounded Agentic / Corrective RAG (Phase 4)
+    agentic_rag_on: bool = False
+    agentic_max_refinements: int = 2
+
     # Optional reranking experiment (disabled by default).
     # Supported backends: "auto", "cross_encoder", "qwen3", "flashrank", "colbert"
     reranker_backend: str = "auto"
