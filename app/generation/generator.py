@@ -1,9 +1,15 @@
+"""Grounded answer generator with confidence-gated abstention and citation verification."""
+
+from __future__ import annotations
+
 import logging
+from collections.abc import Iterator
 
 import ollama
 
 from app.core.config import settings
 from app.generation.llm_client import LLMClient
+from app.generation.verifier import ABSTENTION_RESPONSE, AbstentionGate, CitationVerifier
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +20,14 @@ class Generator:
         model_name: str | None = None,
         provider: str | None = None,
         llm_client: LLMClient | None = None,
+        *,
+        abstention_enabled: bool | None = None,
+        abstention_min_score: float | None = None,
+        abstention_min_overlap: float | None = None,
+        verify_citations: bool | None = None,
+        strip_unsupported: bool | None = None,
+        use_llm_judge: bool = False,
+        verifier: CitationVerifier | None = None,
     ):
         self.model_name = model_name or settings.llm_model
         self.provider = (provider or settings.llm_provider or "ollama").strip().lower()
@@ -22,6 +36,26 @@ class Generator:
             model=self.model_name,
             # Dynamic lookup preserves monkeypatching `app.generation.generator.ollama.chat` in tests.
             ollama_chat_fn=lambda **kw: ollama.chat(**kw),
+        )
+        self.abstention_enabled = (
+            settings.abstention_enabled if abstention_enabled is None else bool(abstention_enabled)
+        )
+        self.abstention_gate = AbstentionGate(
+            min_score=settings.abstention_min_score if abstention_min_score is None else float(abstention_min_score),
+            min_lexical_overlap=(
+                settings.abstention_min_overlap if abstention_min_overlap is None else float(abstention_min_overlap)
+            ),
+        )
+        self.verify_citations = (
+            settings.citation_verification_on if verify_citations is None else bool(verify_citations)
+        )
+        effective_strip = (
+            settings.strip_unsupported_claims if strip_unsupported is None else bool(strip_unsupported)
+        )
+        self.verifier = verifier or CitationVerifier(
+            strip_unsupported=effective_strip,
+            llm_client=self.llm_client if use_llm_judge else None,
+            use_llm_judge=use_llm_judge,
         )
 
     def _build_prompt(self, query: str, context: str) -> str:
@@ -35,9 +69,9 @@ Context information is below, separated by source markers:
 
 Instructions:
 1. Answer the question using ONLY the provided context.
-2. If the answer is not contained in the context, say "I don't know based on the provided context." Do not guess or make up information.
-3. When providing facts, include inline citations referencing the source number, like [1], [2], etc.
-4. If the context's are very different from each other, use one most relevant context to answer the question.
+2. If the answer is not contained in the context, say "{ABSTENTION_RESPONSE}" Do not guess or make up information.
+3. Every factual statement must include inline citations referencing the source number, like [1], [2], etc. Never cite a source number that is not listed above.
+4. If the contexts are very different from each other, use the most relevant context to answer the question.
 
 Question:
 {query}
@@ -64,24 +98,12 @@ Answer:
             return " ".join(parts).strip()
         return str(value)
 
-    def generate_answer(
+    def _format_sources_and_messages(
         self,
         query: str,
         retrieved_chunks: list[tuple[str, dict, float]],
         chat_history: list[dict[str, str]] | None = None,
-    ) -> dict:
-        """
-        Generates an answer from the retrieved chunks, taking optional chat_history into account.
-        Returns a dictionary with the final answer and metadata.
-        """
-        if not retrieved_chunks:
-            return {
-                "final_answer": "No relevant context found to answer the question.",
-                "retrieved_sources": [],
-                "confidence_notes": "Low confidence due to missing context.",
-            }
-
-        # Format context
+    ) -> tuple[list[dict], list[dict[str, str]]]:
         context_parts = []
         sources = []
         for i, (content, meta, dist) in enumerate(retrieved_chunks, start=1):
@@ -94,11 +116,8 @@ Answer:
         context_text = "\n".join(context_parts)
         prompt = self._build_prompt(query, context_text)
 
-        messages = []
+        messages: list[dict[str, str]] = []
         if chat_history:
-            # We don't want the LLM to get confused by past contexts if they were included,
-            # so we just pass the history as standard user/assistant messages.
-            # To keep it lightweight, we limit to the last 4 messages.
             for msg in chat_history[-4:]:
                 role = msg.get("role")
                 content = self._safe_text(msg.get("content"))
@@ -106,17 +125,107 @@ Answer:
                     messages.append({"role": role, "content": content})
 
         messages.append({"role": "user", "content": prompt})
+        return sources, messages
 
+    def generate_answer(
+        self,
+        query: str,
+        retrieved_chunks: list[tuple[str, dict, float]],
+        chat_history: list[dict[str, str]] | None = None,
+    ) -> dict:
+        """
+        Generates a grounded answer from retrieved chunks with confidence-gated abstention
+        and post-generation claim & citation verification.
+        """
+        if not retrieved_chunks:
+            return {
+                "final_answer": "No relevant context found to answer the question.",
+                "retrieved_sources": [],
+                "confidence_notes": "Low confidence due to missing context.",
+                "abstained": True,
+                "verification": {
+                    "abstained": True,
+                    "abstention_reason": "no_retrieved_chunks",
+                    "faithfulness_score": 1.0,
+                    "citation_precision": 1.0,
+                    "citation_recall": 1.0,
+                    "invalid_citations": [],
+                    "unsupported_claims": [],
+                    "claim_count": 0,
+                    "supported_claim_count": 0,
+                    "claims": [],
+                    "judge_mode": "heuristic",
+                },
+            }
+
+        sources, messages = self._format_sources_and_messages(query, retrieved_chunks, chat_history)
+
+        if self.abstention_enabled:
+            gate = self.abstention_gate.evaluate(query, retrieved_chunks)
+            if gate.should_abstain:
+                return {
+                    "final_answer": ABSTENTION_RESPONSE,
+                    "retrieved_sources": sources,
+                    "confidence_notes": f"Abstained before generation: {gate.reason}.",
+                    "abstained": True,
+                    "verification": {
+                        "abstained": True,
+                        "abstention_reason": gate.reason,
+                        "faithfulness_score": 1.0,
+                        "citation_precision": 1.0,
+                        "citation_recall": 1.0,
+                        "invalid_citations": [],
+                        "unsupported_claims": [],
+                        "claim_count": 0,
+                        "supported_claim_count": 0,
+                        "claims": [],
+                        "judge_mode": "gate",
+                    },
+                }
+
+        generation_failed = False
         try:
             response = self.llm_client.chat(messages, model=self.model_name)
             answer = response.content
         except Exception as e:
-            logger.error(f"Error during LLM generation: {e}")
+            logger.error("Error during LLM generation: %s", e)
             answer = f"Error generating answer: {str(e)}"
+            generation_failed = True
 
         provider_label = "local LLM" if self.llm_client.provider == "ollama" else f"{self.llm_client.provider} LLM"
-        return {
+        result: dict = {
             "final_answer": answer,
             "retrieved_sources": sources,
             "confidence_notes": f"Generated using {provider_label} with provided context.",
+            "abstained": False,
         }
+
+        if self.verify_citations and not generation_failed:
+            verification = self.verifier.verify(answer, retrieved_chunks)
+            result["abstained"] = verification.abstained
+            result["verification"] = verification.to_dict()
+            if self.verifier.strip_unsupported:
+                result["final_answer"] = verification.verified_answer
+
+        return result
+
+    def stream_answer(
+        self,
+        query: str,
+        retrieved_chunks: list[tuple[str, dict, float]],
+        chat_history: list[dict[str, str]] | None = None,
+    ) -> tuple[list[dict], Iterator[str], bool, str | None]:
+        """Prepare a streaming generation response.
+
+        Returns `(sources, token_iterator, pre_abstained, abstention_reason)`.
+        """
+        if not retrieved_chunks:
+            return [], iter(["No relevant context found to answer the question."]), True, "no_retrieved_chunks"
+
+        sources, messages = self._format_sources_and_messages(query, retrieved_chunks, chat_history)
+        if self.abstention_enabled:
+            gate = self.abstention_gate.evaluate(query, retrieved_chunks)
+            if gate.should_abstain:
+                return sources, iter([ABSTENTION_RESPONSE]), True, gate.reason
+
+        return sources, self.llm_client.chat_stream(messages, model=self.model_name), False, None

@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     # Ingestion manifest for incremental SHA-256 sync
     ingestion_manifest_path: str = "./storage/ingestion_manifest.json"
 
+    # Grounded generation, abstention & citation verification (Phase 2)
+    abstention_enabled: bool = True
+    abstention_min_score: float = 0.15
+    abstention_min_overlap: float = 0.0
+    citation_verification_on: bool = True
+    strip_unsupported_claims: bool = False
+
     # Chunking
     chunk_size: int = 1000
     chunk_overlap: int = 200
