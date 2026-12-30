@@ -215,7 +215,7 @@ class InMemoryBEIRIndex:
         dataset: BEIRDataset,
         *,
         embedding_function: Any | None = None,
-        batch_size: int = 64,
+        batch_size: int = 16,
     ) -> None:
         self.doc_ids = list(dataset.corpus.keys())
         self.doc_texts = [

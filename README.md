@@ -58,16 +58,19 @@ Module-disjoint dev/test split (`docs/benchmark_v5/manifest.json`) with **zero t
 - **Key finding:** Bounded Agentic CRAG lifted **Multi-Hop Recall@5 from 0.750 → 0.875 (+12.5 pts)**, overall Recall@5 to **0.942**, and **Abstention Accuracy to 0.917** (`Abstention F1 = 0.870`, `Answerable Coverage = 0.885`, `0.000` invalid citations) even with a free 1.7B model.
 - **Honest failure modes:** On CPU-only BM25 runs, fine-grained parameter questions (e.g., `asyncio.gather(..., return_exceptions=True)`, `tempfile.NamedTemporaryFile(delete=True)`) occasionally missed the exact subsection chunk in top-5, causing conservative abstentions; free-tier upstream 429s also occurred during bursty runs (mitigated by exponential backoff and JSON disk caching). See [docs/benchmark_v5/results_test.md](docs/benchmark_v5/results_test.md).
 
-### 3. Public BEIR Benchmarks (`SciFact` & `NFCorpus`) + Colab T4 GPU Suite
+### 3. Public BEIR Benchmarks (`SciFact` & `NFCorpus`) — Quality vs. Latency Pareto
 
-Reproducible public IR baselines computed with `scripts/run_beir_benchmark.py` (full test splits, 95% bootstrap CIs):
+Reproducible public IR results computed with `scripts/run_beir_benchmark.py` (full official test splits, paired bootstrap 95% CIs; GPU runs on Google Colab T4 via [notebooks/benchmark_colab.ipynb](notebooks/benchmark_colab.ipynb)):
 
-| Dataset | Test Queries | System | nDCG@10 (95% CI) | MRR@10 | Recall@10 | p50 / p95 ms |
-|---|---:|---|---:|---:|---:|---:|
-| **BEIR SciFact** | 300 | BM25 baseline | 0.6540 [0.6091, 0.6994] | 0.6176 | 0.7857 | 41.4 / 86.2 |
-| **BEIR NFCorpus** | 323 | BM25 baseline | 0.3052 [0.2711, 0.3400] | 0.5117 | 0.1449 | 6.4 / 22.4 |
+| Dataset | Queries | System | nDCG@10 (95% CI) | MRR@10 | Recall@10 | p50 / p95 ms | Delta vs. BM25 (95% CI) |
+|---|---:|---|---:|---:|---:|---:|---:|
+| **BEIR SciFact** | 300 | `bm25` | 0.6540 [0.6091, 0.6994] | 0.6176 | 0.7857 | 16.2 / 32.3 | — |
+| **BEIR SciFact** | 300 | `dense::google/embeddinggemma-300m` | 0.7861 [0.7498, 0.8219] | 0.7485 | 0.9239 | 75.0 / 150.7 | +0.1321 [+0.0933, +0.1726] |
+| **BEIR SciFact** | 300 | **`hybrid-0.7-0.3::embeddinggemma-300m`** | **0.7932 [0.7571, 0.8278]** | **0.7570** | **0.9252** | **103.9 / 192.1** | **+0.1392 [+0.1055, +0.1749] (+21.3%)** |
+| **BEIR SciFact** | 300 | `hybrid+rerank::ms-marco-MiniLM-L-6-v2` | 0.6985 [0.6548, 0.7419] | 0.6649 | 0.8339 | 456.7 / 553.6 | +0.0446 *(4.4× slower, regressed)* |
+| **BEIR NFCorpus** | 323 | `bm25` baseline | 0.3052 [0.2711, 0.3400] | 0.5117 | 0.1449 | 6.4 / 22.4 | — |
 
-For full GPU comparisons (**Qwen3-Embedding-0.6B + BM25**, **EmbeddingGemma 2 + BM25**, **ColBERT MaxSim** `answerai-colbert-small-v1`, **CrossEncoder** Pareto plots), run the 1-click Google Colab T4 notebook: [notebooks/benchmark_colab.ipynb](notebooks/benchmark_colab.ipynb).
+- **Pareto finding:** On zero-shot scientific claim verification (`BEIR SciFact`), `EmbeddingGemma-300m + BM25 (0.7/0.3)` beats BM25 by **+21.3% nDCG@10**, **+22.6% MRR@10**, and **+17.8% Recall@10** (`0.925`), while empirically demonstrating that adding a generic MS-MARCO MiniLM cross-encoder degrades nDCG@10 by **-9.5 pts** at **4.4× latency**. See [docs/beir_results/scifact_embeddinggemma_t4.md](docs/beir_results/scifact_embeddinggemma_t4.md).
 
 ---
 

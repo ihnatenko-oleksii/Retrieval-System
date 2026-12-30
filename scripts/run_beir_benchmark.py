@@ -31,6 +31,7 @@ def main() -> None:
     parser.add_argument("--embedding-model", default=None, help="Optional HF embedding model for dense/hybrid runs")
     parser.add_argument("--reranker-model", default=None, help="Optional reranker model (CrossEncoder/ColBERT/FlashRank)")
     parser.add_argument("--max-queries", type=int, default=None, help="Optional cap on test queries for smoke runs")
+    parser.add_argument("--batch-size", type=int, default=16, help="Document encoding batch size (16 is safe on T4 GPU)")
     parser.add_argument("--out-dir", default="./docs/beir_results", help="Output directory for JSON/Markdown reports")
     args = parser.parse_args()
 
@@ -38,7 +39,7 @@ def main() -> None:
     dataset = load_beir_dataset(dataset_dir, split="test", name=args.dataset)
 
     ef = get_embedding_function(args.embedding_model) if args.embedding_model else None
-    index = InMemoryBEIRIndex(dataset, embedding_function=ef)
+    index = InMemoryBEIRIndex(dataset, embedding_function=ef, batch_size=args.batch_size)
 
     bm25_res = evaluate_beir_rankings(
         dataset,
