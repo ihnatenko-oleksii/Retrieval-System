@@ -1,0 +1,31 @@
+{
+  "dataset": "nfcorpus",
+  "systems": [
+    {
+      "system_name": "bm25",
+      "dataset": "nfcorpus",
+      "ndcg_at_10": {
+        "mean": 0.3052,
+        "ci_low": 0.2711,
+        "ci_high": 0.34,
+        "n": 323
+      },
+      "mrr_at_10": {
+        "mean": 0.5117,
+        "ci_low": 0.4609,
+        "ci_high": 0.5628,
+        "n": 323
+      },
+      "recall_at_10": {
+        "mean": 0.1449,
+        "ci_low": 0.1209,
+        "ci_high": 0.1709,
+        "n": 323
+      },
+      "mean_latency_ms": 8.61,
+      "p50_latency_ms": 6.36,
+      "p95_latency_ms": 22.41
+    }
+  ],
+  "paired_comparisons": []
+}

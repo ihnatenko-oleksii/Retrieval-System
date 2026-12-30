@@ -1,0 +1,15 @@
+{"case_id": "v5-dev-sh-01", "query": "How do I create mutually exclusive command-line flags with argparse?", "query_type": "single_hop", "answerable": true, "expected_sources": ["argparse.md"]}
+{"case_id": "v5-dev-sh-02", "query": "How can contextlib.ExitStack manage a dynamic number of context managers?", "query_type": "single_hop", "answerable": true, "expected_sources": ["contextlib.md"]}
+{"case_id": "v5-dev-sh-03", "query": "What rounding modes and precision controls does the decimal module provide?", "query_type": "single_hop", "answerable": true, "expected_sources": ["decimal.md"]}
+{"case_id": "v5-dev-sh-04", "query": "How does functools.lru_cache memoize function calls and report cache hits?", "query_type": "single_hop", "answerable": true, "expected_sources": ["functools.md"]}
+{"case_id": "v5-dev-sh-05", "query": "Why is unpickling untrusted data with the pickle module a security risk?", "query_type": "single_hop", "answerable": true, "expected_sources": ["pickle.md"]}
+{"case_id": "v5-dev-sh-06", "query": "How do weakref.WeakValueDictionary entries behave when objects are garbage collected?", "query_type": "single_hop", "answerable": true, "expected_sources": ["weakref.md"]}
+{"case_id": "v5-dev-mh-01", "query": "Compare how logging handlers propagate records versus how warnings filters suppress or escalate alerts.", "query_type": "multi_hop", "answerable": true, "expected_sources": ["logging.md", "warnings.md"]}
+{"case_id": "v5-dev-mh-02", "query": "How do itertools.groupby and functools.reduce differ when aggregating sequences?", "query_type": "multi_hop", "answerable": true, "expected_sources": ["itertools.md", "functools.md"]}
+{"case_id": "v5-dev-mh-03", "query": "Compare using re.sub for pattern replacement versus string.Template for safe user-facing substitution.", "query_type": "multi_hop", "answerable": true, "expected_sources": ["re.md", "string.md"]}
+{"case_id": "v5-dev-mh-04", "query": "How do array.array typed buffers and statistics.fmean work together for numeric data?", "query_type": "multi_hop", "answerable": true, "expected_sources": ["array.md", "statistics.md"]}
+{"case_id": "v5-dev-mh-05", "query": "Compare shutil.copytree for recursive directory copies and signal.signal for handling SIGINT during long operations.", "query_type": "multi_hop", "answerable": true, "expected_sources": ["shutil.md", "signal.md"]}
+{"case_id": "v5-dev-un-01", "query": "How do I configure a Kubernetes PodDisruptionBudget with minAvailable set to 2?", "query_type": "unanswerable", "answerable": false, "expected_sources": []}
+{"case_id": "v5-dev-un-02", "query": "How does Redis Streams XREADGROUP acknowledge pending messages in a consumer group?", "query_type": "unanswerable", "answerable": false, "expected_sources": []}
+{"case_id": "v5-dev-un-03", "query": "What is the Stripe-Signature header format for verifying Stripe webhook payloads?", "query_type": "unanswerable", "answerable": false, "expected_sources": []}
+{"case_id": "v5-dev-un-04", "query": "How do you enable DynamoDB table locking for a Terraform S3 remote backend?", "query_type": "unanswerable", "answerable": false, "expected_sources": []}

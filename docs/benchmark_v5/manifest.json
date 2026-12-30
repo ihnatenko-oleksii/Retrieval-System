@@ -1,0 +1,22 @@
+{
+  "artifact": "benchmark-v5",
+  "sealed_before_final_evaluation": true,
+  "tuning_allowed_on_test": false,
+  "corpus_reference": "docs/benchmark_v4/corpus/python_stdlib",
+  "dev_count": 15,
+  "test_count": 36,
+  "dev_category_counts": {
+    "single_hop": 6,
+    "multi_hop": 5,
+    "unanswerable": 4
+  },
+  "test_category_counts": {
+    "single_hop": 14,
+    "multi_hop": 12,
+    "unanswerable": 10
+  },
+  "dev_sha256": "ecda2437c60b52b74d1437ed112461cdb230d60378fe1ba347cd753e055a00c7",
+  "test_sha256": "d24057a6823a38a85b9f196ab7d38d93916e69843542ebcfcda45355eda97cee",
+  "disjoint_modules_verified": true,
+  "query_authoring": "natural-language engineering questions (single-hop, multi-hop, unanswerable); zero template artifacts"
+}

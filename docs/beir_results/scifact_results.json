@@ -1,0 +1,31 @@
+{
+  "dataset": "scifact",
+  "systems": [
+    {
+      "system_name": "bm25",
+      "dataset": "scifact",
+      "ndcg_at_10": {
+        "mean": 0.654,
+        "ci_low": 0.6091,
+        "ci_high": 0.6994,
+        "n": 300
+      },
+      "mrr_at_10": {
+        "mean": 0.6176,
+        "ci_low": 0.569,
+        "ci_high": 0.6669,
+        "n": 300
+      },
+      "recall_at_10": {
+        "mean": 0.7857,
+        "ci_low": 0.7384,
+        "ci_high": 0.8301,
+        "n": 300
+      },
+      "mean_latency_ms": 45.93,
+      "p50_latency_ms": 41.38,
+      "p95_latency_ms": 86.24
+    }
+  ],
+  "paired_comparisons": []
+}

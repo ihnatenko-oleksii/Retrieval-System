@@ -1,0 +1,480 @@
+{
+  "benchmark": "benchmark-v5",
+  "split": "test",
+  "query_count": 36,
+  "llm_enabled": true,
+  "llm_provider": "openrouter",
+  "llm_model": "google/gemini-3.5-flash-lite",
+  "systems": [
+    {
+      "system": "bm25-single-shot",
+      "retrieval": {
+        "recall_at_5": {
+          "mean": 0.8846,
+          "ci_low": 0.8077,
+          "ci_high": 0.9615,
+          "n": 26
+        },
+        "mrr_at_5": {
+          "mean": 0.9744,
+          "ci_low": 0.9231,
+          "ci_high": 1.0,
+          "n": 26
+        },
+        "single_hop_recall_at_5": {
+          "mean": 1.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0,
+          "n": 14
+        },
+        "multi_hop_recall_at_5": {
+          "mean": 0.75,
+          "ci_low": 0.625,
+          "ci_high": 0.875,
+          "n": 12
+        },
+        "p50_ms": 14.12,
+        "p95_ms": 24.8
+      },
+      "failure_examples": [
+        {
+          "case_id": "v5-test-sh-01",
+          "type": "false_abstention",
+          "query": "How does asyncio.gather handle exceptions when return_exceptions is set to True?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-sh-06",
+          "type": "false_abstention",
+          "query": "How does json.dumps handle custom object serialization via the default argument?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-sh-11",
+          "type": "false_abstention",
+          "query": "How does tempfile.NamedTemporaryFile behave with delete=True across platforms?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-sh-12",
+          "type": "false_abstention",
+          "query": "When should time.monotonic or time.perf_counter be used instead of time.time?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-mh-02",
+          "type": "retrieval_miss_multi_hop",
+          "query": "How do threading worker pools and queue.Queue work together for producer-consumer task processing?",
+          "expected": [
+            "threading.md",
+            "queue.md"
+          ],
+          "retrieved": [
+            "queue.md",
+            "queue.md",
+            "multiprocessing.md",
+            "multiprocessing.md",
+            "multiprocessing.md"
+          ]
+        },
+        {
+          "case_id": "v5-test-mh-05",
+          "type": "false_abstention",
+          "query": "How do socket.settimeout and selectors.DefaultSelector differ when multiplexing non-blocking I/O?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-mh-06",
+          "type": "retrieval_miss_multi_hop",
+          "query": "Compare io.StringIO in-memory text streams versus pathlib.Path.open for disk file I/O.",
+          "expected": [
+            "io.md",
+            "pathlib.md"
+          ],
+          "retrieved": [
+            "io.md",
+            "io.md",
+            "io.md",
+            "contextlib.md",
+            "io.md"
+          ]
+        },
+        {
+          "case_id": "v5-test-mh-06",
+          "type": "false_abstention",
+          "query": "Compare io.StringIO in-memory text streams versus pathlib.Path.open for disk file I/O.",
+          "abstained": true
+        }
+      ],
+      "generation": {
+        "total_cases": 36,
+        "answerable_cases": 26,
+        "unanswerable_cases": 10,
+        "faithfulness": {
+          "mean": 0.9581,
+          "ci_low": 0.914,
+          "ci_high": 0.9973,
+          "n": 17
+        },
+        "citation_precision": {
+          "mean": 1.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0,
+          "n": 17
+        },
+        "citation_recall": {
+          "mean": 0.8208,
+          "ci_low": 0.6978,
+          "ci_high": 0.9196,
+          "n": 17
+        },
+        "citation_f1": 0.9016,
+        "abstention_accuracy": {
+          "mean": 0.75,
+          "ci_low": 0.6111,
+          "ci_high": 0.8889,
+          "n": 36
+        },
+        "abstention_precision": 0.5263,
+        "abstention_recall": 1.0,
+        "abstention_f1": 0.6897,
+        "answerable_coverage": 0.6538,
+        "invalid_citation_rate": 0.0
+      }
+    },
+    {
+      "system": "contextual-bm25-grounded",
+      "retrieval": {
+        "recall_at_5": {
+          "mean": 0.8654,
+          "ci_low": 0.7885,
+          "ci_high": 0.9423,
+          "n": 26
+        },
+        "mrr_at_5": {
+          "mean": 0.9744,
+          "ci_low": 0.9231,
+          "ci_high": 1.0,
+          "n": 26
+        },
+        "single_hop_recall_at_5": {
+          "mean": 1.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0,
+          "n": 14
+        },
+        "multi_hop_recall_at_5": {
+          "mean": 0.7083,
+          "ci_low": 0.5833,
+          "ci_high": 0.8333,
+          "n": 12
+        },
+        "p50_ms": 18.55,
+        "p95_ms": 29.96
+      },
+      "failure_examples": [
+        {
+          "case_id": "v5-test-sh-01",
+          "type": "false_abstention",
+          "query": "How does asyncio.gather handle exceptions when return_exceptions is set to True?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-sh-06",
+          "type": "false_abstention",
+          "query": "How does json.dumps handle custom object serialization via the default argument?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-sh-11",
+          "type": "false_abstention",
+          "query": "How does tempfile.NamedTemporaryFile behave with delete=True across platforms?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-sh-12",
+          "type": "false_abstention",
+          "query": "When should time.monotonic or time.perf_counter be used instead of time.time?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-mh-02",
+          "type": "retrieval_miss_multi_hop",
+          "query": "How do threading worker pools and queue.Queue work together for producer-consumer task processing?",
+          "expected": [
+            "threading.md",
+            "queue.md"
+          ],
+          "retrieved": [
+            "queue.md",
+            "queue.md",
+            "multiprocessing.md",
+            "multiprocessing.md",
+            "multiprocessing.md"
+          ]
+        },
+        {
+          "case_id": "v5-test-mh-05",
+          "type": "false_abstention",
+          "query": "How do socket.settimeout and selectors.DefaultSelector differ when multiplexing non-blocking I/O?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-mh-06",
+          "type": "retrieval_miss_multi_hop",
+          "query": "Compare io.StringIO in-memory text streams versus pathlib.Path.open for disk file I/O.",
+          "expected": [
+            "io.md",
+            "pathlib.md"
+          ],
+          "retrieved": [
+            "io.md",
+            "io.md",
+            "io.md",
+            "io.md",
+            "io.md"
+          ]
+        },
+        {
+          "case_id": "v5-test-mh-06",
+          "type": "false_abstention",
+          "query": "Compare io.StringIO in-memory text streams versus pathlib.Path.open for disk file I/O.",
+          "abstained": true
+        }
+      ],
+      "generation": {
+        "total_cases": 36,
+        "answerable_cases": 26,
+        "unanswerable_cases": 10,
+        "faithfulness": {
+          "mean": 0.9844,
+          "ci_low": 0.9531,
+          "ci_high": 1.0,
+          "n": 16
+        },
+        "citation_precision": {
+          "mean": 1.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0,
+          "n": 16
+        },
+        "citation_recall": {
+          "mean": 0.8934,
+          "ci_low": 0.8365,
+          "ci_high": 0.949,
+          "n": 16
+        },
+        "citation_f1": 0.9437,
+        "abstention_accuracy": {
+          "mean": 0.7222,
+          "ci_low": 0.5833,
+          "ci_high": 0.8611,
+          "n": 36
+        },
+        "abstention_precision": 0.5,
+        "abstention_recall": 1.0,
+        "abstention_f1": 0.6667,
+        "answerable_coverage": 0.6154,
+        "invalid_citation_rate": 0.0
+      }
+    },
+    {
+      "system": "contextual-agentic-crag",
+      "retrieval": {
+        "recall_at_5": {
+          "mean": 0.9423,
+          "ci_low": 0.8654,
+          "ci_high": 1.0,
+          "n": 26
+        },
+        "mrr_at_5": {
+          "mean": 0.9744,
+          "ci_low": 0.9231,
+          "ci_high": 1.0,
+          "n": 26
+        },
+        "single_hop_recall_at_5": {
+          "mean": 1.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0,
+          "n": 14
+        },
+        "multi_hop_recall_at_5": {
+          "mean": 0.875,
+          "ci_low": 0.75,
+          "ci_high": 1.0,
+          "n": 12
+        },
+        "p50_ms": 20.01,
+        "p95_ms": 46.7
+      },
+      "failure_examples": [
+        {
+          "case_id": "v5-test-sh-01",
+          "type": "false_abstention",
+          "query": "How does asyncio.gather handle exceptions when return_exceptions is set to True?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-sh-06",
+          "type": "false_abstention",
+          "query": "How does json.dumps handle custom object serialization via the default argument?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-sh-11",
+          "type": "false_abstention",
+          "query": "How does tempfile.NamedTemporaryFile behave with delete=True across platforms?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-sh-12",
+          "type": "false_abstention",
+          "query": "When should time.monotonic or time.perf_counter be used instead of time.time?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-mh-02",
+          "type": "retrieval_miss_multi_hop",
+          "query": "How do threading worker pools and queue.Queue work together for producer-consumer task processing?",
+          "expected": [
+            "threading.md",
+            "queue.md"
+          ],
+          "retrieved": [
+            "queue.md",
+            "queue.md",
+            "multiprocessing.md",
+            "multiprocessing.md",
+            "multiprocessing.md"
+          ]
+        },
+        {
+          "case_id": "v5-test-mh-05",
+          "type": "false_abstention",
+          "query": "How do socket.settimeout and selectors.DefaultSelector differ when multiplexing non-blocking I/O?",
+          "abstained": true
+        },
+        {
+          "case_id": "v5-test-mh-07",
+          "type": "retrieval_miss_multi_hop",
+          "query": "How do inspect.signature and typing.get_type_hints work together to introspect annotated functions?",
+          "expected": [
+            "inspect.md",
+            "typing.md"
+          ],
+          "retrieved": [
+            "typing.md",
+            "typing.md",
+            "typing.md",
+            "typing.md",
+            "typing.md"
+          ]
+        },
+        {
+          "case_id": "v5-test-mh-07",
+          "type": "false_abstention",
+          "query": "How do inspect.signature and typing.get_type_hints work together to introspect annotated functions?",
+          "abstained": true
+        }
+      ],
+      "generation": {
+        "total_cases": 36,
+        "answerable_cases": 26,
+        "unanswerable_cases": 10,
+        "faithfulness": {
+          "mean": 0.9681,
+          "ci_low": 0.9319,
+          "ci_high": 1.0,
+          "n": 18
+        },
+        "citation_precision": {
+          "mean": 1.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0,
+          "n": 18
+        },
+        "citation_recall": {
+          "mean": 0.8401,
+          "ci_low": 0.7722,
+          "ci_high": 0.9062,
+          "n": 18
+        },
+        "citation_f1": 0.9131,
+        "abstention_accuracy": {
+          "mean": 0.7778,
+          "ci_low": 0.6389,
+          "ci_high": 0.9167,
+          "n": 36
+        },
+        "abstention_precision": 0.5556,
+        "abstention_recall": 1.0,
+        "abstention_f1": 0.7143,
+        "answerable_coverage": 0.6923,
+        "invalid_citation_rate": 0.0
+      }
+    }
+  ],
+  "paired_deltas": [
+    {
+      "candidate": "contextual-bm25-grounded",
+      "metric": "recall_at_5",
+      "delta": {
+        "mean": -0.0192,
+        "ci_low": -0.0577,
+        "ci_high": 0.0,
+        "n": 26
+      }
+    },
+    {
+      "candidate": "contextual-bm25-grounded",
+      "metric": "mrr_at_5",
+      "delta": {
+        "mean": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "n": 26
+      }
+    },
+    {
+      "candidate": "contextual-bm25-grounded",
+      "metric": "abstention_accuracy",
+      "delta": {
+        "mean": -0.0278,
+        "ci_low": -0.0833,
+        "ci_high": 0.0,
+        "n": 36
+      }
+    },
+    {
+      "candidate": "contextual-agentic-crag",
+      "metric": "recall_at_5",
+      "delta": {
+        "mean": 0.0577,
+        "ci_low": -0.0192,
+        "ci_high": 0.1346,
+        "n": 26
+      }
+    },
+    {
+      "candidate": "contextual-agentic-crag",
+      "metric": "mrr_at_5",
+      "delta": {
+        "mean": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "n": 26
+      }
+    },
+    {
+      "candidate": "contextual-agentic-crag",
+      "metric": "abstention_accuracy",
+      "delta": {
+        "mean": 0.0278,
+        "ci_low": -0.0556,
+        "ci_high": 0.1389,
+        "n": 36
+      }
+    }
+  ]
+}

@@ -185,6 +185,21 @@ class AgenticCRAGRetriever:
                 logger.warning("LLM query decomposition failed; using heuristic fallback: %s", exc)
         return heuristic_decompose(query, max_sub_queries=self.max_sub_queries)
 
+    @staticmethod
+    def _fuse_preserving_score_scale(
+        streams: list[tuple[str, list[tuple[str, dict, float]], float]],
+        *,
+        strategy: str,
+        top_k: int,
+    ) -> list[tuple[str, dict, float]]:
+        fused = fuse_query_variants(streams, strategy=strategy, rrf_k=60)
+        if not fused:
+            return []
+        max_raw = max((float(s) for _, res, _ in streams for _, _, s in res), default=0.0)
+        max_fused = max((float(item[2]) for item in fused), default=0.0)
+        scale = (max_raw / max_fused) if (max_raw > 0 and max_fused > 0) else 1.0
+        return [(content, meta, round(float(score) * scale, 4)) for content, meta, score in fused[:top_k]]
+
     def _retrieve_parallel(
         self,
         queries: list[str],
@@ -205,8 +220,7 @@ class AgenticCRAGRetriever:
 
         if not streams:
             return []
-        fused = fuse_query_variants(streams, strategy="rrf", rrf_k=60)
-        return [(content, meta, float(score)) for content, meta, score in fused[:top_k]]
+        return self._fuse_preserving_score_scale(streams, strategy="rrf", top_k=top_k)
 
     def _grade_evidence(
         self,
@@ -395,8 +409,9 @@ class AgenticCRAGRetriever:
             if extra_results:
                 merged_streams.append((f"refine_{refinements_used}", extra_results, 0.85))
             if merged_streams:
-                fused = fuse_query_variants(merged_streams, strategy="weighted_rrf", rrf_k=60)
-                current_results = [(c, m, float(s)) for c, m, s in fused[:top_k]]
+                current_results = self._fuse_preserving_score_scale(
+                    merged_streams, strategy="weighted_rrf", top_k=top_k
+                )
 
             grade = self._grade_evidence(query, current_results)
             stages.append(

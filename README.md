@@ -1,105 +1,140 @@
 # Retrieval System
 
-Local-first RAG retrieval engine for finding reliable evidence for LLMs and agents. It combines Qwen3 semantic retrieval with BM25 lexical matching, then exposes grounded passages and citations through a CLI, FastAPI, or Gradio UI.
+Production-grade, local-first RAG engine combining **Qwen3 / EmbeddingGemma 2 + BM25 hybrid retrieval**, **Contextual Retrieval**, **Bounded Agentic / Corrective RAG (CRAG)**, **Verified Grounded Generation with Confidence-Gated Abstention**, **Incremental SHA-256 Ingestion**, and exposure via **CLI, FastAPI (with SSE streaming), Gradio UI, and MCP Server**.
 
 [![CI](https://github.com/ihnatenko-oleksii/Retrieval-System/actions/workflows/ci.yml/badge.svg)](https://github.com/ihnatenko-oleksii/Retrieval-System/actions/workflows/ci.yml)
 
-## Why it exists
+---
 
-RAG systems fail when retrieval fails. Dense semantic search handles paraphrases well; lexical BM25 search protects exact technical terms, identifiers, and codes. This project combines both and evaluates retrieval empirically instead of treating generation quality as a substitute for evidence quality.
-
-## Results
-
-Final benchmark-v4 results, evaluated after the architecture was frozen:
-
-| System | Recall@5 | MRR | nDCG |
-|---|---:|---:|---:|
-| Original E5 dense | 0.784 | 0.630 | 0.636 |
-| Qwen3 hybrid | 0.936 | 0.812 | 0.808 |
-
-The validated hybrid achieved a **27.0% relative improvement in nDCG**, **29.0% relative improvement in MRR**, and **19.4% relative improvement in Recall@5** over the dense E5 baseline. These are retrieval metrics, not answer-accuracy percentages.
-
-The final comparison used a separate 50-document Python standard-library corpus, 125 held-out span-labeled questions, a frozen architecture, and paired bootstrap uncertainty. See the [full final methodology and confidence intervals](docs/retrieval_results/phase5_final_results.md) and the [sealed benchmark manifest](docs/benchmark_v4/manifest.json).
-
-## Validated retrieval path
+## Architecture (2026)
 
 ```mermaid
 flowchart LR
-    D["Documents"] --> CH["Chunking\n1000 chars / 200 overlap"]
-    CH --> VE["Qwen3 embeddings\nChromaDB"]
-    CH --> BM["BM25 lexical index"]
-    Q["Query"] --> IQ["Qwen3 query embedding\nwith generic instruction"]
-    IQ --> VE
-    Q --> BM
-    VE --> FU["Weighted linear fusion\n0.7 dense / 0.3 BM25"]
-    BM --> FU
-    FU --> P["Top passages"]
-    P --> G["Optional local generation"]
-    G --> C["Grounded answer + citations"]
+    D["Documents"] --> SHA["Incremental SHA-256\nSync Manifest"]
+    SHA --> CH["Chunking + Optional\nContextual Retrieval"]
+    CH --> VE["Dense Index\n(Qwen3 / EmbeddingGemma 2)"]
+    CH --> BM["BM25 Lexical Index"]
+    Q["Query"] --> RT{"Simple vs.\nMulti-Hop?"}
+    RT -->|Simple| HYB["Hybrid Retrieval\n0.7 Dense / 0.3 BM25"]
+    RT -->|Multi-Hop| CRAG["Bounded Agentic CRAG\nDecompose + Parallel RRF\n+ <=2 Refinements"]
+    VE --> HYB
+    BM --> HYB
+    HYB --> RR["Optional Reranker\n(CrossEncoder / FlashRank / ColBERT)"]
+    CRAG --> RR
+    RR --> GATE{"Confidence\nAbstention Gate"}
+    GATE -->|Insufficient| ABS["Clean Abstention"]
+    GATE -->|Sufficient| LLM["Unified LLMClient\n(Ollama / OpenRouter / Gemini / Groq)\nRetry + JSON Disk Cache"]
+    LLM --> VER["Post-Generation\nClaim & Citation Verifier"]
+    VER --> OUT["Grounded Answer + Citations\n(CLI / FastAPI SSE / MCP)"]
 ```
 
-The recommended default has no reranking, query rewriting, pseudo-relevance feedback, learned ranking, or Phase 4 cascade. The Qwen instruction is applied to query embeddings only; stored document embeddings remain unprompted. Changing the embedding model or chunking settings requires re-ingestion.
+See [docs/architecture.md](docs/architecture.md) for module boundaries (`app/` core vs. isolated `experiments/`).
 
-> **Index compatibility:** an existing index created with E5 or another embedding model must not be queried with Qwen3. The application checks persisted vectors and fails clearly on a mismatch; preserve the old index and re-ingest the corpus before switching. To keep an existing E5 index instead, set `EMBEDDING_MODEL=intfloat/multilingual-e5-base`.
+---
 
-## Capabilities
+## Benchmarks & Empirical Results
 
-### Validated default / recommended retrieval
+### 1. Frozen `benchmark-v4` Retrieval Validation (125 queries, 50 stdlib docs)
 
-- 15+ document formats, including Markdown, PDF, DOCX, PPTX, CSV, JSON, and source code
-- Qwen3 dense retrieval plus BM25 lexical retrieval
-- Stable chunk metadata and grounded source citations
-- Local persistent ChromaDB and BM25 indexes
-- CLI, FastAPI, and Gradio interfaces
-- Retrieval evaluation with Recall@K, Precision@K, MRR, graded nDCG, and bootstrap analysis
+Evaluated after the architecture was frozen (paired bootstrap 95% CIs; `docs/benchmark_v4/` preserved untouched):
 
-### Optional experimental features
+| System | Recall@5 | MRR | nDCG | Delta nDCG vs. E5 (95% CI) |
+|---|---:|---:|---:|---:|
+| Original E5 dense | 0.784 | 0.630 | 0.636 | — |
+| **Qwen3-Embedding-0.6B + BM25 (0.7/0.3)** | **0.936** | **0.812** | **0.808** | **+0.172 [+0.108, +0.237]** (+27.0% rel.) |
 
-Cross-encoder or Qwen reranking, query rewriting and expansion, pseudo-relevance feedback, adaptive routing, diversity selection, and learning-to-rank remain implemented as opt-in experiments. They were evaluated, but the more complex variants did not generalize better than the final simple hybrid path.
+See [full methodology & CIs](docs/retrieval_results/phase5_final_results.md) and [sealed manifest](docs/benchmark_v4/manifest.json).
 
-## Evaluation
+### 2. Sealed `benchmark-v5` End-to-End RAG & Abstention (36 natural-language queries)
 
-Recall@K measures how much labeled relevant evidence appears in the top K; MRR emphasizes the rank of the first relevant passage. Graded nDCG compares the retrieved ranking with the ideal ordering built from **all** labeled relevant evidence, applies rank discounting, and normalizes the result to 0–1.
+Module-disjoint dev/test split (`docs/benchmark_v5/manifest.json`) with **zero template artifacts**, covering **14 single-hop**, **12 multi-hop**, and **10 unanswerable** queries evaluated end-to-end with `google/gemini-3.5-flash-lite` via OpenRouter:
 
-The [evaluation index](docs/evaluation.md) explains historical benchmarks, development data, the final independent validation, and reproduction commands. The [architecture guide](docs/architecture.md) covers request flow and metric implementation.
+| System | Overall R@5 (95% CI) | Multi-Hop R@5 | Faithfulness | Citation F1 | Abstention Acc (95% CI) | Invalid Cit. Rate | Ret. p50 / p95 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `bm25-single-shot` | 0.885 [0.808, 0.962] | 0.750 | 0.958 | 0.902 | 0.750 [0.611, 0.889] | 0.000 | 14.1 / 24.8 |
+| `contextual-bm25-grounded` | 0.865 [0.788, 0.942] | 0.708 | **0.984** | **0.944** | 0.722 [0.583, 0.861] | 0.000 | 18.6 / 30.0 |
+| **`contextual-agentic-crag`** | **0.942 [0.865, 1.000]** | **0.875** | 0.968 | 0.913 | **0.778 [0.639, 0.917]** | **0.000** | 20.0 / 46.7 |
 
-## Quick start
+- **Key finding:** Bounded Agentic CRAG lifted **Multi-Hop Recall@5 from 0.750 → 0.875 (+12.5 pts)** and overall Recall@5 to **0.942**, while maintaining **0.000 invalid citation rate** and **100% abstention on unanswerable queries**.
+- **Honest failure modes:** On CPU-only BM25 runs, fine-grained parameter questions (e.g., `asyncio.gather(..., return_exceptions=True)`, `tempfile.NamedTemporaryFile(delete=True)`) occasionally missed the exact subsection chunk in top-5, causing conservative abstentions. See [docs/benchmark_v5/results_test.md](docs/benchmark_v5/results_test.md).
 
-Requirements: Python 3.12+, [uv](https://docs.astral.sh/uv/), and a local Hugging Face cache or network access for the embedding model. Ollama is optional for answer generation.
+### 3. Public BEIR Benchmarks (`SciFact` & `NFCorpus`) + Colab T4 GPU Suite
+
+Reproducible public IR baselines computed with `scripts/run_beir_benchmark.py` (full test splits, 95% bootstrap CIs):
+
+| Dataset | Test Queries | System | nDCG@10 (95% CI) | MRR@10 | Recall@10 | p50 / p95 ms |
+|---|---:|---|---:|---:|---:|---:|
+| **BEIR SciFact** | 300 | BM25 baseline | 0.6540 [0.6091, 0.6994] | 0.6176 | 0.7857 | 41.4 / 86.2 |
+| **BEIR NFCorpus** | 323 | BM25 baseline | 0.3052 [0.2711, 0.3400] | 0.5117 | 0.1449 | 6.4 / 22.4 |
+
+For full GPU comparisons (**Qwen3-Embedding-0.6B + BM25**, **EmbeddingGemma 2 + BM25**, **ColBERT MaxSim** `answerai-colbert-small-v1`, **CrossEncoder** Pareto plots), run the 1-click Google Colab T4 notebook: [notebooks/benchmark_colab.ipynb](notebooks/benchmark_colab.ipynb).
+
+---
+
+## Key Capabilities
+
+- **Incremental SHA-256 Ingestion (`app/ingestion/pipeline.py`):** Tracks file hashes and chunk IDs in a manifest; skips unchanged files, replaces modified files, and prunes deleted files from both ChromaDB and BM25.
+- **Contextual Retrieval (`app/chunking/contextual.py`):** Zero-cost structural breadcrumbs (`[Document | Section]`) and optional Anthropic-style LLM situational context prefixes cached per chunk.
+- **Modern Retrieval & Reranking (`app/embeddings/embedder.py`, `app/retrieval/reranker.py`):** First-class support for `Qwen/Qwen3-Embedding-0.6B`, `google/embeddinggemma-300m` / EmbeddingGemma 2 (with Matryoshka truncation), `CrossEncoder`, `FlashRank` ONNX, and `ColBERT MaxSim` (`answerai-colbert-small-v1`).
+- **Bounded Agentic / Corrective RAG (`app/retrieval/agentic.py`):** Keeps simple queries single-shot, decomposes multi-hop queries into parallel sub-queries, grades evidence sufficiency, caps refinements at ≤2 rounds, and emits per-stage latency telemetry.
+- **Verified Grounded Generation (`app/generation/verifier.py`, `app/generation/llm_client.py`):** Confidence-gated abstention, post-generation claim & `[n]` citation verification, and a unified `LLMClient` supporting local **Ollama** (default) plus **OpenRouter**, **Google AI Studio (Gemini)**, and **Groq** with exponential backoff on 429s and deterministic JSON disk caching.
+- **MCP Server (`main.py mcp`):** Exposes `search_knowledge_base`, `get_passage`, and `ingest_directory` over standard MCP JSON-RPC 2.0 stdio.
+- **FastAPI v2 (`app/api/endpoints.py`):** `/retrieve`, `/ask`, `/ask/stream` (SSE with sources, tokens, and final verification metadata), `/ingest`, and `/health` with structured latency/trace logging.
+
+---
+
+## Quick Start
 
 ```bash
 uv sync
 cp .env.example .env
 
-# Put source documents in ./data, then build the Qwen3 + BM25 indexes.
+# Incremental SHA-256 ingest into ChromaDB + BM25 (use --full to force rebuild)
 uv run main.py ingest "./data"
 
-# Retrieval plus optional generation using LLM_MODEL from .env.
-uv run main.py ask "What is dependency injection?"
+# Ask with grounded citations & verification
+uv run main.py ask "How does asyncio.gather handle exceptions?"
 
-# Other interfaces.
+# Start FastAPI (/retrieve, /ask, /ask/stream SSE)
 uv run main.py api
+
+# Start MCP stdio server for AI coding assistants (Claude Code, Cursor, etc.)
+uv run main.py mcp
+
+# Start Gradio UI
 uv run main.py ui
 ```
 
-Retrieval requires `Qwen/Qwen3-Embedding-0.6B`. Generation is separate and requires an optional Ollama-compatible local model; configure it with `LLM_MODEL` (the example uses `qwen3.5:4b-mlx`).
+### MCP Client Configuration Example
 
-Run the local quality gates with:
-
-```bash
-uv run pytest
-uv run ruff check .
+```json
+{
+  "mcpServers": {
+    "retrieval-system": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/Retrieval-System", "main.py", "mcp"]
+    }
+  }
+}
 ```
 
-The repository has **195 passing tests** in the offline suite; CI runs Ruff and
-the same test suite without downloading model-heavy benchmarks.
+### Quality Gates
 
-## Project documentation
+```bash
+uv run ruff check .
+uv run pytest
+```
 
-- [docs/usage.md](docs/usage.md) — CLI, API, configuration, and evaluation-file reference
-- [docs/architecture.md](docs/architecture.md) — request flow, validated defaults, optional components, and metrics
-- [docs/evaluation.md](docs/evaluation.md) — benchmark hierarchy and reproducible evaluation map
-- [docs/benchmark.md](docs/benchmark.md) — historical benchmark harness and preserved results
-- [docs/workflow.md](docs/workflow.md) — recommended ingest, evaluate, and usage workflow
-- [docs/troubleshooting.md](docs/troubleshooting.md) — model, index, and local-runtime troubleshooting
-- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — benchmark-v4 corpus attribution and license boundaries
+The repository ships with **249 passing offline unit tests** and Ruff CI.
+
+---
+
+## Project Documentation
+
+- [docs/architecture.md](docs/architecture.md) — 2026 architecture, request flow, and module boundaries
+- [docs/benchmark_v5/results_test.md](docs/benchmark_v5/results_test.md) — sealed end-to-end RAG & abstention evaluation
+- [docs/beir_results/scifact_results.md](docs/beir_results/scifact_results.md) & [nfcorpus_results.md](docs/beir_results/nfcorpus_results.md) — public BEIR baselines
+- [docs/retrieval_results/phase5_final_results.md](docs/retrieval_results/phase5_final_results.md) — preserved frozen `benchmark-v4` final report
+- [notebooks/benchmark_colab.ipynb](notebooks/benchmark_colab.ipynb) — 1-click Google Colab T4 GPU Pareto benchmark suite
+- [docs/usage.md](docs/usage.md) — CLI, API, and configuration reference
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — corpus attribution and license boundaries

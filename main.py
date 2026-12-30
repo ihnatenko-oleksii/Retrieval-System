@@ -190,5 +190,15 @@ def tuning_ui():
     build_tuning_ui().launch()
 
 
+@app.command()
+def mcp():
+    """
+    Run the Model Context Protocol (MCP) stdio server for AI coding assistants and agents.
+    """
+    from app.mcp.server import run_stdio_server
+
+    run_stdio_server()
+
+
 if __name__ == "__main__":
     app()
