@@ -68,9 +68,11 @@ Reproducible public IR results computed with `scripts/run_beir_benchmark.py` (fu
 | **BEIR SciFact** | 300 | `dense::google/embeddinggemma-300m` | 0.7861 [0.7498, 0.8219] | 0.7485 | 0.9239 | 75.0 / 150.7 | +0.1321 [+0.0933, +0.1726] |
 | **BEIR SciFact** | 300 | **`hybrid-0.7-0.3::embeddinggemma-300m`** | **0.7932 [0.7571, 0.8278]** | **0.7570** | **0.9252** | **103.9 / 192.1** | **+0.1392 [+0.1055, +0.1749] (+21.3%)** |
 | **BEIR SciFact** | 300 | `hybrid+rerank::ms-marco-MiniLM-L-6-v2` | 0.6985 [0.6548, 0.7419] | 0.6649 | 0.8339 | 456.7 / 553.6 | +0.0446 *(4.4× slower, regressed)* |
-| **BEIR NFCorpus** | 323 | `bm25` baseline | 0.3052 [0.2711, 0.3400] | 0.5117 | 0.1449 | 6.4 / 22.4 | — |
+| **BEIR NFCorpus** | 323 | `bm25` | 0.3052 [0.2711, 0.3400] | 0.5117 | 0.1449 | 2.6 / 8.0 | — |
+| **BEIR NFCorpus** | 323 | `dense::google/embeddinggemma-300m` | 0.3925 [0.3569, 0.4297] | 0.5952 | 0.1974 | 74.9 / 148.5 | +0.0873 [+0.0635, +0.1112] |
+| **BEIR NFCorpus** | 323 | **`hybrid-0.7-0.3::embeddinggemma-300m`** | **0.3977 [0.3613, 0.4347]** | **0.6115** | **0.1976** | **82.5 / 157.9** | **+0.0925 [+0.0727, +0.1145] (+30.3%)** |
 
-- **Pareto finding:** On zero-shot scientific claim verification (`BEIR SciFact`), `EmbeddingGemma-300m + BM25 (0.7/0.3)` beats BM25 by **+21.3% nDCG@10**, **+22.6% MRR@10**, and **+17.8% Recall@10** (`0.925`), while empirically demonstrating that adding a generic MS-MARCO MiniLM cross-encoder degrades nDCG@10 by **-9.5 pts** at **4.4× latency**. See [docs/beir_results/scifact_embeddinggemma_t4.md](docs/beir_results/scifact_embeddinggemma_t4.md).
+- **Pareto finding:** Across two public zero-shot BEIR domains, `EmbeddingGemma-300m + BM25 (0.7/0.3)` beats both BM25 and dense-only on every metric: **+21.3% nDCG@10** on `SciFact` (`0.7932`, Recall@10 `0.9252`) and **+30.3% nDCG@10 / +36.4% Recall@10** on `NFCorpus` (`0.3977`), while empirically proving that adding a generic MS-MARCO MiniLM cross-encoder degrades `SciFact` nDCG@10 by **-9.5 pts** at **4.4× latency**. See [scifact_embeddinggemma_t4.md](docs/beir_results/scifact_embeddinggemma_t4.md) and [nfcorpus_embeddinggemma_t4.md](docs/beir_results/nfcorpus_embeddinggemma_t4.md).
 
 ---
 
